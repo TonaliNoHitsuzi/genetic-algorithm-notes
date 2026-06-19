@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>遗传算法交互式可视化</title>
+<style>
+:root{
+  --bg:#0a0e27; --surface:#141b3d; --surface2:#1a2347; --border:#243056;
+  --primary:#e94560; --success:#2ecc71; --warning:#f39c12; --info:#3498db;
+  --text:#dce0ef; --dim:#7a8caa;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Microsoft YaHei","Segoe UI",sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;font-size:14px}
+.app{display:flex;flex-direction:column;height:100vh}
+header{background:linear-gradient(135deg,#0d1230,#1a2347);padding:10px 20px;display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--border);flex-shrink:0}
+header h1{font-size:17px;font-weight:700;white-space:nowrap;background:linear-gradient(90deg,var(--primary),var(--info));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12px}
+.header-right .badge{background:var(--surface2);padding:4px 10px;border-radius:12px;border:1px solid var(--border)}
+.header-right .badge .dot-i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.main-area{display:flex;flex:1;overflow:hidden}
+.canvas-area{flex:1;padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden;min-width:0}
+.chart-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px 4px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.chart-box.main{flex:1;min-height:0}
+.chart-box.small{height:130px;flex-shrink:0}
+.chart-box .ctitle{font-size:11px;color:var(--dim);margin-bottom:2px;display:flex;justify-content:space-between}
+.chart-box .ctitle .legend{display:flex;gap:10px}
+.chart-box .ctitle .legend span{display:flex;align-items:center;gap:3px}
+.chart-box .ctitle .legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+canvas{display:block;width:100%}
+#mainCanvas{height:calc(100% - 18px)}
+#convCanvas,#divCanvas{height:calc(100% - 18px)}
+.sidebar{width:310px;background:var(--surface);padding:14px;overflow-y:auto;border-left:1px solid var(--border);flex-shrink:0}
+.sidebar::-webkit-scrollbar{width:5px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.section{margin-bottom:14px}
+.section-h{font-size:11px;color:var(--primary);margin-bottom:8px;letter-spacing:1px;text-transform:uppercase;font-weight:600;display:flex;align-items:center;gap:6px}
+.section-h::before{content:'';width:3px;height:12px;background:var(--primary);border-radius:2px}
+.btn-row{display:flex;gap:6px;flex-wrap:wrap}
+button{background:var(--surface2);color:var(--text);border:1px solid var(--border);padding:7px 12px;border-radius:6px;cursor:pointer;font-size:13px;transition:all .15s;font-family:inherit}
+button:hover{background:#243056;border-color:var(--info)}
+button.primary{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+button.primary:hover{background:#ff5a7a;border-color:#ff5a7a}
+button.success{background:var(--success);border-color:var(--success);color:#fff;font-weight:600}
+button.success:hover{background:#33d970}
+button.active{background:var(--success);border-color:var(--success);color:#fff}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.full{width:100%;margin-top:6px}
+.slider-row{margin-bottom:9px}
+.slider-row .ll{display:flex;justify-content:space-between;margin-bottom:3px}
+.slider-row label{font-size:12px;color:var(--dim)}
+.slider-row .val{font-family:monospace;font-size:12px;color:var(--info);font-weight:600}
+input[type=range]{width:100%;height:5px;-webkit-appearance:none;background:var(--border);border-radius:3px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--info);border-radius:50%;cursor:pointer;box-shadow:0 0 4px rgba(52,152,219,.5)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--info);border-radius:50%;cursor:pointer;border:none}
+.formula-box{background:#080c20;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-family:monospace;font-size:11px;color:var(--info);line-height:1.6;max-height:90px;overflow-y:auto;word-break:break-all}
+.formula-box .target-line{color:var(--success);margin-top:4px;font-weight:600}
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat{background:#080c20;padding:7px;border-radius:6px;border:1px solid var(--border);text-align:center}
+.stat .sk{font-size:10px;color:var(--dim);display:block;margin-bottom:2px}
+.stat .sv{font-size:15px;font-family:monospace;font-weight:700;color:var(--info)}
+.indicator{text-align:center;padding:7px;border-radius:6px;font-size:13px;font-weight:600;margin-top:6px;transition:all .3s}
+.saved-item{display:flex;gap:6px;padding:6px;background:#080c20;border-radius:5px;margin-bottom:4px;border:1px solid var(--border)}
+.saved-item .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.saved-item .si{flex:1;min-width:0}
+.saved-item .sl{font-size:11px;color:var(--text)}
+.saved-item .sf{font-size:10px;color:var(--dim);font-family:monospace;word-break:break-all;margin-top:2px}
+.hint{font-size:10px;color:var(--dim);line-height:1.5;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>遗传算法交互式可视化</h1>
+    <div class="header-right" id="headerRight">
+      <span class="badge"><span class="dot-i" style="background:#2ecc71"></span><span id="hdrTarget">目标: f(8.00) ≈ 10.00</span></span>
+      <span class="badge"><span id="hdrPeaks">3 峰</span></span>
+    </div>
+  </header>
+  <div class="main-area">
+    <div class="canvas-area">
+      <div class="chart-box main">
+        <div class="ctitle">
+          <span>种群分布</span>
+          <span class="legend">
+            <span><i style="background:#dc3232"></i>个体</span>
+            <span><i style="background:#FFD700"></i>最优</span>
+            <span><i style="background:#2ecc71"></i>目标</span>
+          </span>
+        </div>
+        <canvas id="mainCanvas"></canvas>
+      </div>
+      <div class="chart-box small">
+        <div class="ctitle"><span>收敛曲线（实线 = 最优，虚线 = 平均）</span></div>
+        <canvas id="convCanvas"></canvas>
+      </div>
+      <div class="chart-box small">
+        <div class="ctitle"><span>多样性曲线（种群标准差）</span></div>
+        <canvas id="divCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="section">
+        <div class="section-h">动画控制</div>
+        <div class="btn-row">
+          <button class="primary" id="playBtn">▶ 播放</button>
+          <button id="stepBtn">⏭ 单步</button>
+          <button id="resetBtn">↻ 重置</button>
+        </div>
+        <div class="slider-row" style="margin-top:8px">
+          <div class="ll"><label>速度</label><span class="val" id="speedVal">10 代/秒</span></div>
+          <input type="range" id="speedSlider" min="1" max="60" value="10">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-h">当前函数</div>
+        <div class="formula-box" id="formulaSidebar"></div>
+        <button class="success full" id="randomBtn">🎲 随机生成新函数</button>
+      </div>
+
+      <div class="section">
+        <div class="section-h">参数设置</div>
+        <div class="hint">Pc / Pm 拖动后立即生效；N 需点"重置"。</div>
+        <div class="slider-row">
+          <div class="ll"><label>种群规模 N</label><span class="val" id="popVal">30</span></div>
+          <input type="range" id="popSlider" min="10" max="200" step="5" value="30">
+        </div>
+        <div class="slider-row">
+          <div class="ll"><label>交叉概率 Pc</label><span class="val" id="pcVal">0.80</span></div>
+          <input type="range" id="pcSlider" min="0" max="1" step="0.05" value="0.8">
+        </div>
+        <div class="slider-row">
+          <div class="ll"><label>变异概率 Pm</label><span class="val" id="pmVal">0.010</span></div>
+          <input type="range" id="pmSlider" min="0" max="0.1" step="0.001" value="0.01">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-h">运行状态</div>
+        <div class="status-grid">
+          <div class="stat"><span class="sk">代数</span><span class="sv" id="genVal">0</span></div>
+          <div class="stat"><span class="sk">最优 x</span><span class="sv" id="bestXVal">—</span></div>
+          <div class="stat"><span class="sk">最优 f(x)</span><span class="sv" id="bestFitVal">—</span></div>
+          <div class="stat"><span class="sk">多样性</span><span class="sv" id="divVal">—</span></div>
+        </div>
+        <div class="indicator" id="indicator">搜索中...</div>
+      </div>
+
+      <div class="section">
+        <div class="section-h">历史回溯</div>
+        <div class="hint">拖拽滑块查看任意代的种群快照，或从某代截断重跑。</div>
+        <div class="slider-row">
+          <div class="ll"><label>查看代数</label><span class="val" id="reviewVal">实时</span></div>
+          <input type="range" id="reviewSlider" min="0" max="0" value="0" step="1">
+        </div>
+        <div class="btn-row">
+          <button id="liveBtn" disabled>⬅ 回到实时</button>
+          <button id="rewindBtn" disabled>↩ 从此代继续</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-h">参数对比</div>
+        <div class="hint">同一函数下跑不同参数，保存后叠加对比收敛曲线。</div>
+        <div class="btn-row">
+          <button id="saveBtn">📷 保存当前曲线</button>
+          <button id="clearBtn">清除</button>
+        </div>
+        <div id="savedList" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ==================== 常量 ==================== */
+const X_MIN=-5, X_MAX=10, N_BITS=20, MAX_GEN=200, CURVE_PTS=600;
+const PAD={L:42, R:12, T:10, B:22};
+const SAVE_COLORS=["#e74c3c","#3498db","#f39c12","#9b59b6","#1abc9c","#e67e22","#ff6b81"];
+
+/* ==================== 状态 ==================== */
+const state = {
+  pop:[], generation:0,
+  history:{best:[],mean:[],div:[]},
+  curFits:[], curXs:[], curBestIdx:0,
+  isRunning:false, speed:10,
+  params:{popSize:30, pc:0.8, pm:0.01},
+  savedRuns:[],
+  snapshots:[],
+  reviewGen:-1,
+  peaks:[
+    {a:10, mu:8,   w:0.5},
+    {a:8,  mu:2.5, w:2},
+    {a:3,  mu:-3,  w:0.5}
+  ],
+  maxX:8, maxVal:10, yTop:12,
+  funcFormula:"", stagnant:false
+};
+
+/* ==================== 目标函数（动态）==================== */
+function target(x){
+  let s=0;
+  for(const p of state.peaks) s += p.a*Math.exp(-(x-p.mu)*(x-p.mu)/p.w);
+  return s;
+}
+
+let curveX=[], curveY=[];
+function recomputeCurve(){
+  curveX=[]; curveY=[];
+  for(let i=0;i<=CURVE_PTS;i++){
+    const x=X_MIN+i*(X_MAX-X_MIN)/CURVE_PTS;
+    curveX.push(x); curveY.push(target(x));
+  }
+}
+
+/* ==================== 随机函数生成 ==================== */
+function generateRandomFunction(){
+  const nP = 2 + Math.floor(Math.random()*4);
+  const segW = (X_MAX-X_MIN)/nP;
+  state.peaks = [];
+  for(let i=0;i<nP;i++){
+    const s = X_MIN + i*segW;
+    state.peaks.push({
+      a:  +(3 + Math.random()*7).toFixed(1),
+      mu: +(s + segW*(0.2+Math.random()*0.6)).toFixed(2),
+      w:  +(0.3 + Math.random()*1.7).toFixed(1)
+    });
+  }
+  state.peaks.sort((a,b)=>a.mu-b.mu);
+  state.savedRuns = [];
+  renderSavedList();
+  recomputeCurve();
+  findMaximum();
+  state.yTop = Math.ceil(state.maxVal*1.15);
+  state.funcFormula = buildFormula();
+  updateFormulaDisplay();
+  doReset();
+}
+
+function findMaximum(){
+  const N=100000;
+  let bx=X_MIN, bv=target(X_MIN);
+  for(let i=1;i<=N;i++){
+    const x=X_MIN+i*(X_MAX-X_MIN)/N;
+    const v=target(x);
+    if(v>bv){bv=v; bx=x;}
+  }
+  state.maxX=bx; state.maxVal=bv;
+}
+
+function buildFormula(){
+  return state.peaks.map(p=>{
+    const sign = p.mu>=0 ? '−' : '+';
+    return `${p.a}·exp(−(x${sign}${Math.abs(p.mu)})²/${p.w})`;
+  }).join(' + ');
+}
+
+function updateFormulaDisplay(){
+  const fStr = `f(x) = ${state.funcFormula}`;
+  const tStr = `目标: f(${state.maxX.toFixed(2)}) ≈ ${state.maxVal.toFixed(2)}`;
+  document.getElementById('formulaSidebar').innerHTML = fStr + '<br><span class="target-line">' + tStr + '</span>';
+  document.getElementById('hdrTarget').textContent = tStr;
+  document.getElementById('hdrPeaks').textContent = state.peaks.length + ' 峰';
+}
+
+/* ==================== GA 算子 ==================== */
+function decode(chrom){
+  let v=0;
+  for(let i=0;i<N_BITS;i++) v=(v<<1)|chrom[i];
+  return X_MIN+v*(X_MAX-X_MIN)/((1<<N_BITS)-1);
+}
+function initPop(size){
+  const pop=[];
+  for(let i=0;i<size;i++){
+    const c=new Array(N_BITS);
+    for(let j=0;j<N_BITS;j++) c[j]=Math.random()<0.5?0:1;
+    pop.push(c);
+  }
+  return pop;
+}
+function select(pop,fits){
+  const n=pop.length, k=Math.min(3,n);
+  let best=Math.floor(Math.random()*n);
+  for(let i=1;i<k;i++){
+    const idx=Math.floor(Math.random()*n);
+    if(fits[idx]>fits[best]) best=idx;
+  }
+  return pop[best].slice();
+}
+function crossover(p1,p2,pc){
+  if(Math.random()<pc){
+    const pt=1+Math.floor(Math.random()*(N_BITS-1));
+    return [p1.slice(0,pt).concat(p2.slice(pt)), p2.slice(0,pt).concat(p1.slice(pt))];
+  }
+  return [p1.slice(), p2.slice()];
+}
+function mutate(chrom,pm){
+  for(let i=0;i<N_BITS;i++) if(Math.random()<pm) chrom[i]^=1;
+  return chrom;
+}
+
+/* ==================== 评估 / 记录 ==================== */
+function evaluateCurrent(){
+  const n=state.pop.length;
+  state.curFits=new Array(n);
+  state.curXs=new Array(n);
+  state.curBestIdx=0;
+  for(let i=0;i<n;i++){
+    state.curXs[i]=decode(state.pop[i]);
+    state.curFits[i]=target(state.curXs[i]);
+    if(state.curFits[i]>state.curFits[state.curBestIdx]) state.curBestIdx=i;
+  }
+}
+function recordHistory(){
+  const f=state.curFits, xs=state.curXs, n=f.length;
+  let best=f[0], sum=f[0], mX=xs[0];
+  for(let i=1;i<n;i++){ if(f[i]>best)best=f[i]; sum+=f[i]; mX+=xs[i]; }
+  mX/=n;
+  let v=0;
+  for(let i=0;i<n;i++) v+=(xs[i]-mX)*(xs[i]-mX);
+  v/=n;
+  state.history.best.push(best);
+  state.history.mean.push(sum/n);
+  state.history.div.push(Math.sqrt(v));
+}
+function captureSnapshot(){
+  state.snapshots.push({
+    pop:state.pop.map(c=>c.slice()),
+    xs:state.curXs.slice(),
+    fits:state.curFits.slice(),
+    bestIdx:state.curBestIdx
+  });
+}
+function activeData(){
+  if(state.reviewGen>=0 && state.snapshots[state.reviewGen])
+    return state.snapshots[state.reviewGen];
+  return {xs:state.curXs, fits:state.curFits, bestIdx:state.curBestIdx};
+}
+
+/* ==================== 一代进化 ==================== */
+function stepGeneration(){
+  const {pc,pm}=state.params;
+  const n=state.pop.length;
+  const elite=state.pop[state.curBestIdx].slice();
+  const newPop=[elite];
+  while(newPop.length<n){
+    const [c1,c2]=crossover(select(state.pop,state.curFits),select(state.pop,state.curFits),pc);
+    newPop.push(mutate(c1,pm));
+    if(newPop.length<n) newPop.push(mutate(c2,pm));
+  }
+  state.pop=newPop;
+  state.generation++;
+  evaluateCurrent();
+  recordHistory();
+  captureSnapshot();
+
+  state.stagnant=false;
+  const hb=state.history.best;
+  if(hb.length>=20 && hb[hb.length-1]-hb[hb.length-20]<0.001 && hb[hb.length-1]<state.maxVal*0.98)
+    state.stagnant=true;
+}
+
+/* ==================== 重置 ==================== */
+function doReset(){
+  state.isRunning=false;
+  state.pop=initPop(state.params.popSize);
+  state.generation=0;
+  state.history={best:[],mean:[],div:[]};
+  state.snapshots=[];
+  state.reviewGen=-1;
+  state.stagnant=false;
+  evaluateCurrent();
+  recordHistory();
+  captureSnapshot();
+  syncPlayButton();
+  updateReviewUI();
+  drawAll();
+  updateStatus();
+}
+
+/* ==================== Canvas ==================== */
+let mainCtx,mainW,mainH,convCtx,convW,convH,divCtx,divW,divH;
+
+function resizeCanvas(id){
+  const cvs=document.getElementById(id);
+  const dpr=window.devicePixelRatio||1;
+  const rect=cvs.getBoundingClientRect();
+  cvs.width=Math.round(rect.width*dpr);
+  cvs.height=Math.round(rect.height*dpr);
+  const ctx=cvs.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx, w:rect.width, h:rect.height};
+}
+function resizeAll(){
+  const m=resizeCanvas("mainCanvas"); mainCtx=m.ctx; mainW=m.w; mainH=m.h;
+  const c=resizeCanvas("convCanvas"); convCtx=c.ctx; convW=c.w; convH=c.h;
+  const d=resizeCanvas("divCanvas");  divCtx=d.ctx;  divW=d.w;  divH=d.h;
+  drawAll();
+}
+
+/* ==================== 坐标映射 ==================== */
+function mx(x){return PAD.L+(x-X_MIN)/(X_MAX-X_MIN)*(mainW-PAD.L-PAD.R)}
+function my(y){return mainH-PAD.B-(y/state.yTop)*(mainH-PAD.T-PAD.B)}
+function cx(x,xM){return PAD.L+x/xM*(convW-PAD.L-PAD.R)}
+function cy(y){return convH-PAD.B-(y/state.yTop)*(convH-PAD.T-PAD.B)}
+function dx_(x,xM){return PAD.L+x/xM*(divW-PAD.L-PAD.R)}
+function dy_(y,yM){return divH-PAD.B-(y/yM)*(divH-PAD.T-PAD.B)}
+
+/* ==================== 绘图工具 ==================== */
+function drawAxes(ctx,w,h,xMin,xMax,yMin,yMax){
+  ctx.strokeStyle="#243056"; ctx.lineWidth=1; ctx.fillStyle="#5a6a8a";
+  ctx.font='11px "Microsoft YaHei",sans-serif';
+  ctx.beginPath();
+  ctx.moveTo(PAD.L,PAD.T); ctx.lineTo(PAD.L,h-PAD.B); ctx.lineTo(w-PAD.R,h-PAD.B);
+  ctx.stroke();
+  ctx.textAlign="center";
+  for(let i=0;i<=4;i++){
+    const xv=xMin+(xMax-xMin)*i/4, px=PAD.L+(w-PAD.L-PAD.R)*i/4;
+    ctx.beginPath(); ctx.moveTo(px,h-PAD.B); ctx.lineTo(px,h-PAD.B+4); ctx.stroke();
+    ctx.fillText(xv.toFixed(0),px,h-PAD.B+15);
+  }
+  ctx.textAlign="right";
+  for(let i=0;i<=4;i++){
+    const yv=yMin+(yMax-yMin)*i/4, py=h-PAD.B-(h-PAD.T-PAD.B)*i/4;
+    ctx.beginPath(); ctx.moveTo(PAD.L-4,py); ctx.lineTo(PAD.L,py); ctx.stroke();
+    ctx.fillText(yv.toFixed(0),PAD.L-6,py+3);
+  }
+}
+
+/* ==================== 主画布 ==================== */
+function drawMain(){
+  const ctx=mainCtx;
+  const d=activeData();
+  ctx.clearRect(0,0,mainW,mainH);
+  drawAxes(ctx,mainW,mainH,X_MIN,X_MAX,0,state.yTop);
+  /* 函数曲线 */
+  ctx.beginPath();
+  for(let i=0;i<=CURVE_PTS;i++){
+    const px=mx(curveX[i]), py=my(curveY[i]);
+    if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  }
+  const grad=ctx.createLinearGradient(0,my(state.yTop),0,my(0));
+  grad.addColorStop(0,'#3a6a9a'); grad.addColorStop(1,'#2a3a6a');
+  ctx.strokeStyle=grad; ctx.lineWidth=2; ctx.stroke();
+  /* 目标参考线 */
+  ctx.setLineDash([4,4]); ctx.strokeStyle="rgba(46,204,113,.25)";
+  ctx.beginPath(); ctx.moveTo(mx(X_MIN),my(state.maxVal)); ctx.lineTo(mx(X_MAX),my(state.maxVal)); ctx.stroke();
+  ctx.setLineDash([]);
+  /* 种群个体 */
+  const n=d.xs.length;
+  for(let i=0;i<n;i++){
+    if(i===d.bestIdx) continue;
+    const px=mx(d.xs[i]), py=my(d.fits[i]);
+    const t=Math.min(1,d.fits[i]/state.maxVal);
+    ctx.fillStyle=`rgba(${Math.round(150+80*t)},${Math.round(40+60*t)},${Math.round(50)},.78)`;
+    ctx.beginPath(); ctx.arc(px,py,4,0,6.2832); ctx.fill();
+  }
+  /* 最优个体（金） */
+  const bx=mx(d.xs[d.bestIdx]), by=my(d.fits[d.bestIdx]);
+  ctx.fillStyle="#FFD700"; ctx.strokeStyle="#B8860B"; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(bx,by,7,0,6.2832); ctx.fill(); ctx.stroke();
+  /* 代数标签 */
+  const inReview=state.reviewGen>=0;
+  const gen=inReview?state.reviewGen:state.generation;
+  ctx.fillStyle=inReview?"#f39c12":"#7a8caa";
+  ctx.font='bold 12px "Microsoft YaHei",sans-serif'; ctx.textAlign="left";
+  ctx.fillText(inReview?`\u25C0 第 ${gen} 代（回看）`:`第 ${gen} 代`,mainW-130,18);
+}
+
+/* ==================== 收敛曲线 ==================== */
+function drawConvergence(){
+  const ctx=convCtx;
+  ctx.clearRect(0,0,convW,convH);
+  drawAxes(ctx,convW,convH,0,MAX_GEN,0,state.yTop);
+  /* 目标参考线 */
+  const py=cy(state.maxVal);
+  ctx.setLineDash([4,4]); ctx.strokeStyle="rgba(46,204,113,.4)";
+  ctx.beginPath(); ctx.moveTo(PAD.L,py); ctx.lineTo(convW-PAD.R,py); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="#2ecc71"; ctx.font='10px "Microsoft YaHei",sans-serif'; ctx.textAlign="left";
+  ctx.fillText(`目标≈${state.maxVal.toFixed(1)}`,convW-PAD.R-70,py-3);
+  /* 已保存的曲线 */
+  for(const run of state.savedRuns){
+    ctx.strokeStyle=run.color+"99"; ctx.lineWidth=1.5;
+    ctx.beginPath();
+    for(let i=0;i<run.best.length;i++){
+      const px=cx(i,MAX_GEN), py2=cy(run.best[i]);
+      if(i===0) ctx.moveTo(px,py2); else ctx.lineTo(px,py2);
+    }
+    ctx.stroke();
+  }
+  /* 当前曲线 */
+  const hb=state.history.best, hm=state.history.mean;
+  if(hb.length>0){
+    ctx.strokeStyle="#e94560"; ctx.lineWidth=2; ctx.beginPath();
+    for(let i=0;i<hb.length;i++){
+      const px=cx(i,MAX_GEN), py2=cy(hb[i]);
+      if(i===0) ctx.moveTo(px,py2); else ctx.lineTo(px,py2);
+    }
+    ctx.stroke();
+    ctx.strokeStyle="rgba(52,152,219,.55)"; ctx.lineWidth=1.5;
+    ctx.setLineDash([3,3]); ctx.beginPath();
+    for(let i=0;i<hm.length;i++){
+      const px=cx(i,MAX_GEN), py2=cy(hm[i]);
+      if(i===0) ctx.moveTo(px,py2); else ctx.lineTo(px,py2);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  /* 回看竖线标记 */
+  if(state.reviewGen>=0){
+    const rx=cx(state.reviewGen,MAX_GEN);
+    ctx.strokeStyle="rgba(243,156,18,.7)"; ctx.lineWidth=1.5;
+    ctx.setLineDash([5,3]);
+    ctx.beginPath(); ctx.moveTo(rx,PAD.T); ctx.lineTo(rx,convH-PAD.B); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle="#f39c12"; ctx.font='bold 10px "Microsoft YaHei",sans-serif'; ctx.textAlign="center";
+    ctx.fillText(`\u25C0 第${state.reviewGen}代`,rx,PAD.T+9);
+  }
+}
+
+/* ==================== 多样性曲线 ==================== */
+function drawDiversity(){
+  const ctx=divCtx;
+  ctx.clearRect(0,0,divW,divH);
+  const yMaxD=5;
+  drawAxes(ctx,divW,divH,0,MAX_GEN,0,yMaxD);
+  const hd=state.history.div;
+  if(hd.length>0){
+    ctx.strokeStyle="#2ecc71"; ctx.lineWidth=2; ctx.beginPath();
+    for(let i=0;i<hd.length;i++){
+      const px=dx_(i,MAX_GEN), py=dy_(hd[i],yMaxD);
+      if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawAll(){ drawMain(); drawConvergence(); drawDiversity(); }
+
+/* ==================== 状态栏 ==================== */
+function updateStatus(){
+  const d=activeData();
+  const inReview=state.reviewGen>=0;
+  const gen=inReview?state.reviewGen:state.generation;
+  document.getElementById("genVal").textContent=gen;
+  const bi=d.bestIdx;
+  document.getElementById("bestXVal").textContent=d.xs[bi].toFixed(3);
+  document.getElementById("bestFitVal").textContent=d.fits[bi].toFixed(4);
+  const hd=state.history.div;
+  const di=inReview?state.reviewGen:hd.length-1;
+  document.getElementById("divVal").textContent=di>=0?hd[di].toFixed(4):"\u2014";
+
+  const ind=document.getElementById("indicator");
+  if(inReview){
+    const ratio=d.fits[bi]/state.maxVal;
+    ind.textContent=`\u25C0 回看第 ${gen} 代 \u2014 达到目标 ${Math.round(ratio*100)}%`;
+    ind.style.background="rgba(243,156,18,.15)"; ind.style.color="#f39c12";
+    return;
+  }
+  const bf=state.curFits[state.curBestIdx];
+  const ratio=bf/state.maxVal;
+
+  if(ratio>0.99){
+    ind.textContent="✓ 已收敛到全局最优!";
+    ind.style.background="rgba(46,204,113,.15)"; ind.style.color="#2ecc71";
+  } else if(state.stagnant){
+    ind.textContent=`⚠ 停滞: 可能困在局部最优 (${Math.round(ratio*100)}%)`;
+    ind.style.background="rgba(243,156,18,.15)"; ind.style.color="#f39c12";
+  } else {
+    ind.textContent=`搜索中... 达到目标 ${Math.round(ratio*100)}%`;
+    ind.style.background="rgba(52,152,219,.1)"; ind.style.color="#3498db";
+  }
+}
+
+/* ==================== 动画 ==================== */
+let lastTs=0, acc=0;
+function animate(ts){
+  if(lastTs===0) lastTs=ts;
+  const dt=(ts-lastTs)/1000; lastTs=ts;
+  if(state.isRunning){
+    acc+=dt*state.speed;
+    let steps=0;
+    while(acc>=1 && state.generation<MAX_GEN && steps<100){
+      stepGeneration(); acc--; steps++;
+    }
+    if(state.generation>=MAX_GEN){ state.isRunning=false; syncPlayButton(); }
+    drawAll(); updateStatus(); updateReviewUI();
+  }
+  requestAnimationFrame(animate);
+}
+
+/* ==================== 历史回溯 ==================== */
+function updateReviewUI(){
+  const sl=document.getElementById("reviewSlider");
+  sl.max=state.generation;
+  const inReview=state.reviewGen>=0;
+  sl.value=inReview?state.reviewGen:state.generation;
+  document.getElementById("reviewVal").textContent=inReview
+    ?`第 ${state.reviewGen} 代`
+    :`实时（第 ${state.generation} 代）`;
+  document.getElementById("liveBtn").disabled=!inReview;
+  document.getElementById("rewindBtn").disabled=!(inReview && state.reviewGen<state.generation);
+}
+function enterReview(gen){
+  state.isRunning=false;
+  syncPlayButton();
+  state.reviewGen=gen;
+  drawAll(); updateStatus(); updateReviewUI();
+}
+function exitReview(){
+  state.reviewGen=-1;
+  drawAll(); updateStatus(); updateReviewUI();
+}
+function rewindTo(gen){
+  const snap=state.snapshots[gen];
+  if(!snap) return;
+  state.pop=snap.pop.map(c=>c.slice());
+  state.curXs=snap.xs.slice();
+  state.curFits=snap.fits.slice();
+  state.curBestIdx=snap.bestIdx;
+  state.generation=gen;
+  state.snapshots.length=gen+1;
+  state.history.best.length=gen+1;
+  state.history.mean.length=gen+1;
+  state.history.div.length=gen+1;
+  state.stagnant=false;
+  state.reviewGen=-1;
+  syncPlayButton();
+  drawAll(); updateStatus(); updateReviewUI();
+}
+
+/* ==================== UI ==================== */
+function syncPlayButton(){
+  const btn=document.getElementById("playBtn");
+  if(state.isRunning){ btn.textContent="⏸ 暂停"; btn.classList.add("active"); }
+  else{ btn.textContent=state.generation>=MAX_GEN?"↻ 重新开始":"▶ 播放"; btn.classList.remove("active"); }
+}
+
+function renderSavedList(){
+  const el=document.getElementById("savedList");
+  el.innerHTML="";
+  state.savedRuns.forEach((r,i)=>{
+    const d=document.createElement("div");
+    d.className="saved-item";
+    d.innerHTML=`<span class="dot" style="background:${r.color}"></span><div class="si">`
+      + `<div class="sl">#${i+1} ${r.label} → ${r.bestMax.toFixed(2)}/${r.target.toFixed(2)}</div>`
+      + `<div class="sf">${r.formula}</div></div>`;
+    el.appendChild(d);
+  });
+}
+
+function setupUI(){
+  document.getElementById("playBtn").onclick=()=>{
+    if(state.reviewGen>=0) exitReview();
+    if(state.generation>=MAX_GEN) doReset();
+    state.isRunning=!state.isRunning;
+    if(state.isRunning){ lastTs=0; acc=0; }
+    syncPlayButton();
+  };
+  document.getElementById("stepBtn").onclick=()=>{
+    if(state.reviewGen>=0) exitReview();
+    state.isRunning=false; syncPlayButton();
+    if(state.generation<MAX_GEN){ stepGeneration(); drawAll(); updateStatus(); updateReviewUI(); }
+  };
+  document.getElementById("resetBtn").onclick=()=>doReset();
+  document.getElementById("randomBtn").onclick=()=>generateRandomFunction();
+
+  const sp=document.getElementById("speedSlider");
+  sp.oninput=()=>{ state.speed=+sp.value; document.getElementById("speedVal").textContent=state.speed+" 代/秒"; };
+  const pp=document.getElementById("popSlider");
+  pp.oninput=()=>{ state.params.popSize=+pp.value; document.getElementById("popVal").textContent=state.params.popSize; };
+  const pc=document.getElementById("pcSlider");
+  pc.oninput=()=>{ state.params.pc=+pc.value; document.getElementById("pcVal").textContent=state.params.pc.toFixed(2); };
+  const pm=document.getElementById("pmSlider");
+  pm.oninput=()=>{ state.params.pm=+pm.value; document.getElementById("pmVal").textContent=state.params.pm.toFixed(3); };
+
+  const rs=document.getElementById("reviewSlider");
+  rs.oninput=()=>{
+    const g=+rs.value;
+    if(g>=state.generation) exitReview();
+    else enterReview(g);
+  };
+  document.getElementById("liveBtn").onclick=()=>exitReview();
+  document.getElementById("rewindBtn").onclick=()=>{
+    if(state.reviewGen>=0 && state.reviewGen<state.generation) rewindTo(state.reviewGen);
+  };
+
+  document.getElementById("saveBtn").onclick=()=>{
+    const color=SAVE_COLORS[state.savedRuns.length%SAVE_COLORS.length];
+    state.savedRuns.push({
+      label:`N=${state.params.popSize} Pc=${state.params.pc.toFixed(2)} Pm=${state.params.pm.toFixed(3)}`,
+      target:state.maxVal,
+      bestMax:state.curFits[state.curBestIdx],
+      formula:state.funcFormula,
+      best:state.history.best.slice(),
+      color:color
+    });
+    renderSavedList(); drawConvergence();
+  };
+  document.getElementById("clearBtn").onclick=()=>{ state.savedRuns=[]; renderSavedList(); drawConvergence(); };
+}
+
+/* ==================== 初始化 ==================== */
+window.addEventListener("DOMContentLoaded",()=>{
+  setupUI();
+  resizeAll();
+  recomputeCurve();
+  findMaximum();
+  state.yTop=Math.ceil(state.maxVal*1.15);
+  state.funcFormula=buildFormula();
+  updateFormulaDisplay();
+  doReset();
+  requestAnimationFrame(animate);
+});
+window.addEventListener("resize",()=>resizeAll());
+</script>
+</body>
+</html>
